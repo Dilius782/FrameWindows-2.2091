@@ -35,9 +35,13 @@ void Controller::moveRings(PlayLayer* layer) {
 }
 
 std::filesystem::path Controller::sfxPath(int index) const {
-    const auto path = Mod::get()->getResourcesDir() / fmt::format("frame{}.mp3", index);
     std::error_code error;
-    return std::filesystem::is_regular_file(path, error) && !error ? path : std::filesystem::path{};
+    const auto oggPath = std::filesystem::path(Mod::get()->getResourcesDir()) / fmt::format("frame{}.ogg", index);
+    if (std::filesystem::is_regular_file(oggPath, error) && !error) return oggPath;
+
+    error.clear();
+    const auto mp3Path = std::filesystem::path(Mod::get()->getResourcesDir()) / fmt::format("frame{}.mp3", index);
+    return std::filesystem::is_regular_file(mp3Path, error) && !error ? mp3Path : std::filesystem::path{};
 }
 
 void Controller::loadSfx() {
@@ -48,7 +52,7 @@ void Controller::loadSfx() {
     for (int index = 1; index <= 12; ++index) {
         const auto path = sfxPath(index);
         if (path.empty()) continue;
-        const auto filename = geode::utils::string::pathToString(path);
+        const auto filename = path.string();
         audio->preloadEffect(filename.c_str());
         found = true;
     }
@@ -72,40 +76,23 @@ void Controller::playSound(std::uint64_t frames) {
     if (!m_soundsReady) loadSfx();
     const auto path = sfxPath(index);
     if (path.empty()) return;
-    const auto filename = geode::utils::string::pathToString(path);
+    const auto filename = path.string();
 
     const int channelID = audio->getNextChannelID();
     const int uniqueID = soundId();
 
     audio->playEffectAdvanced(
         filename.c_str(),
-        1.f,   
-        0.f,
-        0.5f,  
-        1.f,   
-        false,
-        false,
-        0,
-        0,
-        0,
-        0,
-        false,
-        uniqueID,
-        false, 
-        false,
-        channelID,
-        uniqueID,
-        0.f,   
-        0
+        1.f, 0.f, 0.5f, 1.f,
+        false, false, 0, 0, 0, 0,
+        false, uniqueID, false, false,
+        channelID, uniqueID, 0.f, 0
     );
 }
-
 void Controller::clearHUD() {
     m_counters.clear();
     if (m_hud) {
-        if (m_hud->getParent()) {
-            m_hud->removeFromParentAndCleanup(true);
-        }
+        if (m_hud->getParent()) m_hud->removeFromParentAndCleanup(true);
         m_hud = nullptr;
     }
 }
@@ -195,7 +182,7 @@ void Controller::pulseHUD(std::uint64_t windowFrames) {
             nullptr
         ));
 
-        const auto glowPath = geode::utils::string::pathToString(Mod::get()->getResourcesDir() / "glow.png");
+        const auto glowPath = (std::filesystem::path(Mod::get()->getResourcesDir()) / "glow.png").string();
         auto* glow = cocos2d::CCSprite::create(glowPath.c_str());
         if (!glow) return;
 
@@ -213,29 +200,13 @@ void Controller::pulseHUD(std::uint64_t windowFrames) {
         return;
     }
 }
-
 cocos2d::ccColor3B Controller::ringColor(std::uint64_t windowFrames) const {
     static const cocos2d::ccColor3B kPalette[] = {
-        {0x80, 0x80, 0x80}, 
-        {0xFF, 0x00, 0x00}, 
-        {0xFF, 0x7F, 0x00}, 
-        {0xF6, 0xFF, 0x00}, 
-        {0xFF, 0xFF, 0xFF}, 
-        {0x00, 0xFF, 0x00}, 
-        {0x00, 0xFD, 0x81}, 
-        {0x00, 0xFF, 0xF9}, 
-        {0x00, 0xC4, 0xFF}, 
-        {0x08, 0x7B, 0xFF}, 
-        {0x06, 0x3A, 0xFF}, 
-        {0x0A, 0x00, 0xFF}, 
-        {0x3F, 0x01, 0xFF}, 
-        {0x7F, 0x08, 0xFF}, 
-        {0xBF, 0x10, 0xFF}, 
-        {0xFF, 0x18, 0xFF}, 
-        {0xFF, 0x1B, 0xFF}, 
-        {0xFF, 0x3C, 0xFF}, 
-        {0xFF, 0x5D, 0xFF}, 
-        {0xFF, 0x7C, 0xFF}, 
+        {0x80, 0x80, 0x80}, {0xFF, 0x00, 0x00}, {0xFF, 0x7F, 0x00}, {0xF6, 0xFF, 0x00},
+        {0xFF, 0xFF, 0xFF}, {0x00, 0xFF, 0x00}, {0x00, 0xFD, 0x81}, {0x00, 0xFF, 0xF9},
+        {0x00, 0xC4, 0xFF}, {0x08, 0x7B, 0xFF}, {0x06, 0x3A, 0xFF}, {0x0A, 0x00, 0xFF},
+        {0x3F, 0x01, 0xFF}, {0x7F, 0x08, 0xFF}, {0xBF, 0x10, 0xFF}, {0xFF, 0x18, 0xFF},
+        {0xFF, 0x1B, 0xFF}, {0xFF, 0x3C, 0xFF}, {0xFF, 0x5D, 0xFF}, {0xFF, 0x7C, 0xFF},
     };
     return kPalette[std::min<std::uint64_t>(windowFrames, 19)];
 }
@@ -248,20 +219,13 @@ cocos2d::CCNode* Controller::newRing(std::uint64_t windowFrames) {
     const auto color = ringColor(windowFrames);
     const cocos2d::ccColor4F clear{0.f, 0.f, 0.f, 0.f};
     const cocos2d::ccColor4F black{0.f, 0.f, 0.f, 1.f};
-    const cocos2d::ccColor4F colored{
-        color.r / 255.f,
-        color.g / 255.f,
-        color.b / 255.f,
-        1.f
-    };
+    const cocos2d::ccColor4F colored{color.r / 255.f, color.g / 255.f, color.b / 255.f, 1.f};
 
     ring->drawCircle({0.f, 0.f}, 9.0f, clear, 4.0f, black, 96);
     ring->drawCircle({0.f, 0.f}, 9.0f, clear, 2.0f, colored, 96);
     marker->addChild(ring);
 
-    const auto text = windowFrames == 0
-        ? std::string("X")
-        : fmt::format("{}", windowFrames);
+    const auto text = windowFrames == 0 ? std::string("X") : fmt::format("{}", windowFrames);
     if (auto* label = cocos2d::CCLabelBMFont::create(text.c_str(), "bigFont.fnt")) {
         label->setAnchorPoint({1.f, .5f});
         label->setPosition({-13.6f, 0.f});
@@ -273,18 +237,11 @@ cocos2d::CCNode* Controller::newRing(std::uint64_t windowFrames) {
     return marker;
 }
 
-void Controller::attachRing(
-    PlayLayer* layer,
-    cocos2d::CCPoint const& position,
-    std::uint64_t windowFrames,
-    bool withSound
-) {
+void Controller::attachRing(PlayLayer* layer, cocos2d::CCPoint const& position, std::uint64_t windowFrames, bool withSound) {
     if (!layer || !layer->m_objectLayer) return;
-
     pulseHUD(windowFrames);
     if (withSound) playSound(windowFrames);
-    if (windowFrames == 0) return;
-    if (!showRings()) return;
+    if (windowFrames == 0 || !showRings()) return;
 
     auto* marker = newRing(windowFrames);
     if (!marker) return;
@@ -294,50 +251,22 @@ void Controller::attachRing(
     moveRings(layer);
 }
 
-void Controller::addRing(
-    PlayLayer* layer,
-    ClickJob const& job,
-    std::uint64_t pressWindow,
-    std::uint64_t releaseWindow,
-    bool drawPress,
-    bool drawRelease
-) {
+void Controller::addRing(PlayLayer* layer, ClickJob const& job, std::uint64_t pressWindow, std::uint64_t releaseWindow, bool drawPress, bool drawRelease) {
     if (!layer || !layer->m_objectLayer) return;
 
     const bool mergeSound = drawPress && drawRelease;
     std::uint64_t soundFrames = 0;
     if (mergeSound) {
         if (pressWindow > 0) soundFrames = pressWindow;
-        if (releaseWindow > 0 && (soundFrames == 0 || releaseWindow < soundFrames)) {
-            soundFrames = releaseWindow;
-        }
+        if (releaseWindow > 0 && (soundFrames == 0 || releaseWindow < soundFrames)) soundFrames = releaseWindow;
     }
 
-    if (drawPress) {
-        attachRing(
-            layer,
-            job.activationPos,
-            pressWindow,
-            !mergeSound
-        );
-    }
-
+    if (drawPress) attachRing(layer, job.activationPos, pressWindow, !mergeSound);
     if (drawRelease) {
-        const auto releasePos =
-            releaseFrameOf(job) != job.releaseFrame
-                ? job.activationPos
-                : job.releasePos;
-        attachRing(
-            layer,
-            releasePos,
-            releaseWindow,
-            !mergeSound
-        );
+        const auto releasePos = releaseFrameOf(job) != job.releaseFrame ? job.activationPos : job.releasePos;
+        attachRing(layer, releasePos, releaseWindow, !mergeSound);
     }
-
-    if (mergeSound && soundFrames > 0) {
-        playSound(soundFrames);
-    }
+    if (mergeSound && soundFrames > 0) playSound(soundFrames);
 }
 
 }
