@@ -23,6 +23,7 @@
 #include <filesystem>
 #include <limits>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 using namespace geode::prelude;
@@ -54,7 +55,7 @@ struct StateBackup {
             state.m_gravityRelated,
             state.m_isFreeMode,
             state.m_isDualMode,
-            state.m_levelFlipping,
+            state.m_levelFlipProgress,
             state.m_cameraZoom,
             state.m_targetCameraZoom,
             state.m_cameraOffset,
@@ -73,7 +74,7 @@ struct StateBackup {
         state.m_gravityRelated = gravityRelated;
         state.m_isFreeMode = freeMode;
         state.m_isDualMode = dualMode;
-        state.m_levelFlipping = levelFlipping;
+        state.m_levelFlipProgress = levelFlipping;
         state.m_cameraZoom = cameraZoom;
         state.m_targetCameraZoom = targetCameraZoom;
         state.m_cameraOffset = cameraOffset;
@@ -147,7 +148,6 @@ struct CountRow {
 };
 
 inline std::vector<Band> bandsForPreset(std::int64_t preset) {
-
     if (preset <= 12) {
         return {
             {9, 12, "9-12"},
@@ -219,8 +219,6 @@ struct JumpTarget {
     bool keepHold = true;
 };
 
-
-
 struct JumpEvent {
     std::int64_t frame = -1;
     bool player1 = true;
@@ -270,8 +268,8 @@ struct History {
     double totalTime = 0.0;
 
     std::vector<RingObject*> touchingRings;
-    gd::unordered_set<int> touchedRings{};
-    gd::unordered_set<int> ringRelatedSet{};
+    std::unordered_set<int> touchedRings{};
+    std::unordered_set<int> ringRelatedSet{};
     bool touchedRing = false;
     bool touchedCustomRing = false;
     bool stateRingJump = false;
