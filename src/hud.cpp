@@ -36,11 +36,11 @@ void Controller::moveRings(PlayLayer* layer) {
 
 std::filesystem::path Controller::sfxPath(int index) const {
     std::error_code error;
-    const auto oggPath = std::filesystem::path(Mod::get()->getResourcesDir()) / fmt::format("frame{}.ogg", index);
+    const auto oggPath = std::filesystem::path((Mod::get()->getResourcesDir() / fmt::format("frame{}.ogg", index)).string());
     if (std::filesystem::is_regular_file(oggPath, error) && !error) return oggPath;
 
     error.clear();
-    const auto mp3Path = std::filesystem::path(Mod::get()->getResourcesDir()) / fmt::format("frame{}.mp3", index);
+    const auto mp3Path = std::filesystem::path((Mod::get()->getResourcesDir() / fmt::format("frame{}.mp3", index)).string());
     return std::filesystem::is_regular_file(mp3Path, error) && !error ? mp3Path : std::filesystem::path{};
 }
 
@@ -182,7 +182,7 @@ void Controller::pulseHUD(std::uint64_t windowFrames) {
             nullptr
         ));
 
-        const auto glowPath = (std::filesystem::path(Mod::get()->getResourcesDir()) / "glow.png").string();
+        const auto glowPath = (Mod::get()->getResourcesDir() / "glow.png").string();
         auto* glow = cocos2d::CCSprite::create(glowPath.c_str());
         if (!glow) return;
 
